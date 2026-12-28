@@ -1,0 +1,13 @@
+@media (max-width: 992px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); box-shadow: 12px 0 40px rgba(0,0,0,0.7); }
+  .main-content { margin-left: 0; }
+  .menu-toggle { display: inline-flex; }
+  .topbar { padding: 0 18px; }
+  .content-body { padding: 18px; }
+}
+@media (max-width: 600px) {
+  .auth-card { padding: 28px 22px; }
+  .kpi-grid { grid-template-columns: 1fr 1fr; }
+  .kpi-value { font-size: 22px; }
+}
