@@ -43,3 +43,12 @@ textarea.form-control { min-height: 92px; resize: vertical; }
 .alert-success { background: var(--success-bg); border-color: rgba(46,204,113,0.35); color: var(--success); }
 .alert-error, .alert-danger { background: var(--danger-bg); border-color: rgba(231,76,60,0.35); color: var(--danger); }
 .alert-info { background: var(--info-bg); border-color: rgba(93,173,226,0.35); color: var(--info); }
+.brand-logo-img {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--border-gold);
+  background: #0B0B0B;
+  flex-shrink: 0;
+}

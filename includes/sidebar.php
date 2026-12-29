@@ -43,9 +43,12 @@ if ($role === 'admin') {
 }
 ?>
 <aside class="sidebar" id="sidebar">
-  <div class="brand-mark" style="margin-bottom:10px;">
-    <div class="brand-logo">DD</div>
-    <div class="brand-text"><h1>DIGITAL DRAGON</h1><p>Skill Dragon Workforce</p></div>
+ <div class="brand-mark" style="margin-bottom:10px;">
+    <img src="<?= BASE_URL ?>/assets/images/logo.png" alt="Digital Dragon Logo" class="brand-logo-img">
+    <div class="brand-text">
+      <h1>DIGITAL DRAGON</h1>
+      <p>Workforce &amp; Risk Analysis</p>
+    </div>
   </div>
   <nav class="sidebar-nav">
     <?php foreach ($nav_items as $item): ?>

@@ -9,9 +9,9 @@ $flash = get_flash();
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($page_title) ?> | <?= e(APP_NAME) ?></title>
-  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
-  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/dashboard.css">
-  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/responsive.css">
+  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=2">
+  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/dashboard.css?v=2">
+  <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/responsive.css?v=2">
 </head>
 <body>
 <div class="app-layout">

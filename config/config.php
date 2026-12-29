@@ -2,7 +2,7 @@
 date_default_timezone_set('Asia/Kolkata');
 
 define('APP_NAME', 'DIGITAL DRAGON');
-define('APP_TAGLINE', 'Workforce Management Platform for Skill Dragon');
+define('APP_TAGLINE', 'Workforce Management & Risk-Analysis System');
 define('APP_VERSION', '1.0.0');
 define('BASE_URL', '/digital-dragon');
 define('CURRENCY_SYMBOL', '₹');
