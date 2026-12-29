@@ -164,6 +164,93 @@ if ($action === 'edit_task' && $user['role_slug'] === 'admin') {
     header('Location: ' . BASE_URL . '/admin/tasks.php');
     exit;
 }
+// Manager: Edit own assigned task
+if ($action === 'edit_task' && $user['role_slug'] === 'manager') {
+    $task_id    = (int)($_POST['task_id'] ?? 0);
+    $title      = trim($_POST['title'] ?? '');
+    $client     = trim($_POST['client_name'] ?? '');
+    $category   = trim($_POST['category'] ?? '');
+    $instr      = trim($_POST['instructions'] ?? '');
+    $emp_id     = (int)($_POST['assigned_employee_id'] ?? 0);
+    $deliv      = max(1, (int)($_POST['deliverables_count'] ?? 1));
+    $est_hours  = max(0.5, (float)($_POST['estimated_hours'] ?? 2.0));
+    $diff       = min(5, max(1, (int)($_POST['difficulty'] ?? 3)));
+    $alloc_date = $_POST['allocation_date'] ?? date('Y-m-d');
+    $deadline   = $_POST['deadline'] ?? date('Y-m-d');
+    $time_slot  = trim($_POST['time_slot'] ?? '09:00 AM - 06:00 PM');
+    $priority   = in_array($_POST['priority'] ?? '', TASK_PRIORITIES, true) ? $_POST['priority'] : 'Normal';
+    $risk       = in_array($_POST['risk_level'] ?? '', TASK_RISKS, true) ? $_POST['risk_level'] : 'Low';
+    $status     = in_array($_POST['status'] ?? '', TASK_STATUSES, true) ? $_POST['status'] : 'Yet to Start';
+    $drive      = trim($_POST['drive_link'] ?? '');
+
+    if ($task_id <= 0 || $title === '' || $emp_id <= 0) {
+        set_flash('error', 'Please fill in all required task fields.');
+        header('Location: ' . BASE_URL . '/manager/assign.php');
+        exit;
+    }
+
+    // Verify ownership
+    $chk = $pdo->prepare("SELECT id FROM tasks WHERE id = ? AND assigned_manager_id = ?");
+    $chk->execute([$task_id, $user['id']]);
+    if (!$chk->fetch()) {
+        set_flash('error', 'You do not have permission to edit this task.');
+        header('Location: ' . BASE_URL . '/manager/assign.php');
+        exit;
+    }
+
+    $pdo->prepare("
+        UPDATE tasks SET
+            title = ?, client_name = ?, category = ?, instructions = ?,
+            assigned_employee_id = ?, deliverables_count = ?, estimated_hours = ?,
+            difficulty = ?, allocation_date = ?, deadline = ?, time_slot = ?,
+            priority = ?, risk_level = ?, status = ?, drive_link = ?
+        WHERE id = ? AND assigned_manager_id = ?
+    ")->execute([
+        $title, $client, $category, $instr,
+        $emp_id, $deliv, $est_hours,
+        $diff, $alloc_date, $deadline, $time_slot,
+        $priority, $risk, $status, $drive ?: null,
+        $task_id, $user['id']
+    ]);
+
+    create_notification($emp_id, 'Task Updated', "Your manager updated task '{$title}'. Deadline: {$deadline}.", 'task', '/employee/tasks.php');
+    log_activity((int)$user['id'], 'Task Updated', "Manager edited task #{$task_id}: {$title}");
+    set_flash('success', "Task '{$title}' updated successfully.");
+    header('Location: ' . BASE_URL . '/manager/assign.php');
+    exit;
+}
+
+// Manager: Share/Update Drive Link & Verify Drive Link
+if ($action === 'update_drive_verify' && $user['role_slug'] === 'manager') {
+    $task_id  = (int)($_POST['task_id'] ?? 0);
+    $drive    = trim($_POST['drive_link'] ?? '');
+    $verify   = isset($_POST['verify_drive']) ? 1 : 0;
+
+    $chk = $pdo->prepare("SELECT assigned_employee_id, title FROM tasks WHERE id = ? AND assigned_manager_id = ?");
+    $chk->execute([$task_id, $user['id']]);
+    $row = $chk->fetch();
+    if (!$row) {
+        set_flash('error', 'Task not found.');
+        header('Location: ' . BASE_URL . '/manager/tasks.php');
+        exit;
+    }
+
+    $pdo->prepare("UPDATE tasks SET drive_link = ? WHERE id = ? AND assigned_manager_id = ?")
+        ->execute([$drive ?: null, $task_id, $user['id']]);
+
+    if ($verify && $drive !== '') {
+        // Optional note in activity log + notification to employee
+        create_notification((int)$row['assigned_employee_id'], 'Drive Link Verified', "Manager verified the Google Drive link for '{$row['title']}'.", 'task', '/employee/tasks.php');
+        log_activity((int)$user['id'], 'Drive Link Verified', "Verified Drive link for task #{$task_id}: {$row['title']}");
+        set_flash('success', 'Google Drive link saved and verified!');
+    } else {
+        create_notification((int)$row['assigned_employee_id'], 'Drive Link Shared', "Manager shared/updated the Google Drive link for '{$row['title']}'.", 'task', '/employee/tasks.php');
+        set_flash('success', 'Google Drive link updated and shared with the employee.');
+    }
+
+    header('Location: ' . BASE_URL . '/manager/tasks.php');
+    exit;
+}
 
 set_flash('error', 'Action not permitted.');
 redirect_by_role($user['role_slug']);

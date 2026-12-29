@@ -85,7 +85,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="card">
   <div class="card-header"><h3 class="card-title">Recent Assignments (<?= count($recent) ?>)</h3></div>
   <div class="table-wrap"><table>
-    <thead><tr><th>Task / Client</th><th>Category</th><th>Assignee</th><th>Deadline</th><th>Progress</th><th>Priority</th><th>Status</th></tr></thead>
+    <thead><tr><th>Task / Client</th><th>Category</th><th>Assignee</th><th>Deadline</th><th>Progress</th><th>Priority</th><th>Status</th><th>Action</th></tr></thead>
     <tbody>
       <?php foreach ($recent as $t): ?>
         <tr>
@@ -96,9 +96,93 @@ require __DIR__ . '/../includes/header.php';
           <td><?= (int)$t['delivered_count'] ?>/<?= (int)$t['deliverables_count'] ?></td>
           <td><?= priority_badge($t['priority']) ?></td>
           <td><?= status_badge($t['status']) ?></td>
+          <td>
+  <button type="button" class="btn btn-outline btn-sm"
+    onclick='openMgrEditTask(<?= json_encode([
+      "id" => (int)$t["id"],
+      "title" => $t["title"],
+      "client_name" => $t["client_name"],
+      "category" => $t["category"],
+      "instructions" => $t["instructions"],
+      "assigned_employee_id" => (int)$t["assigned_employee_id"],
+      "deliverables_count" => (int)$t["deliverables_count"],
+      "estimated_hours" => (float)$t["estimated_hours"],
+      "difficulty" => (int)$t["difficulty"],
+      "allocation_date" => $t["allocation_date"],
+      "deadline" => $t["deadline"],
+      "time_slot" => $t["time_slot"],
+      "priority" => $t["priority"],
+      "risk_level" => $t["risk_level"],
+      "status" => $t["status"],
+      "drive_link" => $t["drive_link"] ?? ""
+    ], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>Edit</button>
+</td>
+
         </tr>
       <?php endforeach; ?>
     </tbody>
   </table></div>
 </div>
+<div class="proto-drawer-backdrop" id="mgrEditTaskBackdrop" onclick="closeMgrEditTask()"></div>
+<div class="proto-drawer" id="mgrEditTaskDrawer">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+    <h3 style="color:var(--gold-light);margin:0;">Edit Assigned Task</h3>
+    <button type="button" class="btn btn-outline btn-sm" onclick="closeMgrEditTask()">Close</button>
+  </div>
+  <form action="<?= BASE_URL ?>/actions/task_action.php" method="POST">
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="edit_task">
+    <input type="hidden" name="task_id" id="met_id">
+    <div class="form-group"><label>Task Title *</label><input type="text" name="title" id="met_title" class="form-control" required></div>
+    <div class="form-group"><label>Client Name *</label><input type="text" name="client_name" id="met_client" class="form-control" required></div>
+    <div class="form-group"><label>Category *</label><input type="text" name="category" id="met_category" class="form-control" required></div>
+    <div class="form-group"><label>Employee / Intern *</label>
+      <select name="assigned_employee_id" id="met_emp" class="form-control" required>
+        <?php foreach ($team as $emp): ?><option value="<?= (int)$emp['id'] ?>"><?= e($emp['full_name']) ?></option><?php endforeach; ?>
+      </select>
+    </div>
+    <div class="form-group"><label>Deliverables *</label><input type="number" name="deliverables_count" id="met_deliv" class="form-control" min="1" required></div>
+    <div class="form-group"><label>Est. Hours *</label><input type="number" step="0.5" min="0.5" name="estimated_hours" id="met_hours" class="form-control" required></div>
+    <div class="form-group"><label>Difficulty (1-5)</label><select name="difficulty" id="met_diff" class="form-control"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
+    <div class="form-group"><label>Allocation Date *</label><input type="date" name="allocation_date" id="met_alloc" class="form-control" required></div>
+    <div class="form-group"><label>Deadline *</label><input type="date" name="deadline" id="met_deadline" class="form-control" required></div>
+    <div class="form-group"><label>Time Slot</label><input type="text" name="time_slot" id="met_slot" class="form-control"></div>
+    <div class="form-group"><label>Priority</label><select name="priority" id="met_priority" class="form-control"><?php foreach (TASK_PRIORITIES as $p): ?><option><?= e($p) ?></option><?php endforeach; ?></select></div>
+    <div class="form-group"><label>Risk Level</label><select name="risk_level" id="met_risk" class="form-control"><?php foreach (TASK_RISKS as $r): ?><option><?= e($r) ?></option><?php endforeach; ?></select></div>
+    <div class="form-group"><label>Status</label><select name="status" id="met_status" class="form-control"><?php foreach (TASK_STATUSES as $st): ?><option><?= e($st) ?></option><?php endforeach; ?></select></div>
+    <div class="form-group"><label>Google Drive Link</label><input type="url" name="drive_link" id="met_drive" class="form-control"></div>
+    <div class="form-group"><label>Instructions *</label><textarea name="instructions" id="met_instr" class="form-control" required></textarea></div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-gold" style="flex:1;">Save Changes</button>
+      <button type="button" class="btn btn-outline" onclick="closeMgrEditTask()">Cancel</button>
+    </div>
+  </form>
+</div>
+<script>
+function openMgrEditTask(t) {
+  document.getElementById('met_id').value = t.id;
+  document.getElementById('met_title').value = t.title;
+  document.getElementById('met_client').value = t.client_name;
+  document.getElementById('met_category').value = t.category;
+  document.getElementById('met_emp').value = t.assigned_employee_id;
+  document.getElementById('met_deliv').value = t.deliverables_count;
+  document.getElementById('met_hours').value = t.estimated_hours;
+  document.getElementById('met_diff').value = t.difficulty;
+  document.getElementById('met_alloc').value = t.allocation_date;
+  document.getElementById('met_deadline').value = t.deadline;
+  document.getElementById('met_slot').value = t.time_slot;
+  document.getElementById('met_priority').value = t.priority;
+  document.getElementById('met_risk').value = t.risk_level;
+  document.getElementById('met_status').value = t.status;
+  document.getElementById('met_drive').value = t.drive_link;
+  document.getElementById('met_instr').value = t.instructions;
+  document.getElementById('mgrEditTaskDrawer').classList.add('open');
+  document.getElementById('mgrEditTaskBackdrop').classList.add('open');
+}
+function closeMgrEditTask() {
+  document.getElementById('mgrEditTaskDrawer').classList.remove('open');
+  document.getElementById('mgrEditTaskBackdrop').classList.remove('open');
+}
+</script>
+
 <?php require __DIR__ . '/../includes/footer.php'; ?>
