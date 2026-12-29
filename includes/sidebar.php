@@ -3,25 +3,42 @@ $current_file = basename($_SERVER['PHP_SELF']);
 $role = $user['role_slug'];
 if ($role === 'admin') {
     $nav_items = [
-        ['Dashboard', '/admin/dashboard.php', 'dashboard.php'], ['Employees', '/admin/employees.php', 'employees.php'],
-        ['Managers', '/admin/managers.php', 'managers.php'], ['Tasks', '/admin/tasks.php', 'tasks.php'],
-        ['Schedule', '/admin/schedule.php', 'schedule.php'], ['Risk Matrix', '/admin/risk.php', 'risk.php'],
-        ['What-If Sim', '/admin/simulator.php', 'simulator.php'], ['Earnings', '/admin/earnings.php', 'earnings.php'],
+        ['Dashboard',     '/admin/dashboard.php',     'dashboard.php'],
+        ['Employees',     '/admin/employees.php',     'employees.php'],
+        ['Managers',      '/admin/managers.php',      'managers.php'],
+        ['Tasks',         '/admin/tasks.php',         'tasks.php'],
+        ['Schedule',      '/admin/schedule.php',      'schedule.php'],
+        ['Risk Matrix',   '/admin/risk.php',          'risk.php'],
+        ['What-If Sim',   '/admin/simulator.php',     'simulator.php'],
+        ['Earnings',      '/admin/earnings.php',      'earnings.php'],
         ['Notifications', '/admin/notifications.php', 'notifications.php', $unread_count],
-        ['Reports', '/admin/reports.php', 'reports.php'], ['Settings', '/admin/settings.php', 'settings.php'],
+        ['Reports',       '/admin/reports.php',       'reports.php'],
+        ['Settings',      '/admin/settings.php',      'settings.php'],
     ];
 } elseif ($role === 'manager') {
     $nav_items = [
-        ['Dashboard', '/manager/dashboard.php', 'dashboard.php'], ['My Team', '/manager/employees.php', 'employees.php'],
-        ['Team Tasks', '/manager/tasks.php', 'tasks.php'], ['Reviews', '/manager/review.php', 'review.php'],
-        ['What-If Sim', '/admin/simulator.php', 'simulator.php'],
+        ['Dashboard',     '/manager/dashboard.php',     'dashboard.php'],
+        ['My Team',       '/manager/employees.php',     'employees.php'],
+        ['Team Tasks',    '/manager/tasks.php',         'tasks.php'],
+        ['Reviews',       '/manager/review.php',        'review.php'],
+        ['Schedule',      '/manager/schedule.php',      'schedule.php'],
+        ['Risk Board',    '/manager/risk.php',          'risk.php'],
+        ['What-If Sim',   '/admin/simulator.php',       'simulator.php'],
+        ['Reports',       '/manager/reports.php',       'reports.php'],
         ['Notifications', '/manager/notifications.php', 'notifications.php', $unread_count],
     ];
 } else {
     $nav_items = [
-        ['Dashboard', '/employee/dashboard.php', 'dashboard.php'], ['My Tasks', '/employee/tasks.php', 'tasks.php'],
-        ['Submissions', '/employee/submissions.php', 'submissions.php'],
-        ['Notifications', '/employee/notifications.php', 'notifications.php', $unread_count],
+        ['Dashboard',      '/employee/dashboard.php',     'dashboard.php'],
+        ['My Tasks',       '/employee/tasks.php',         'tasks.php'],
+        ['Weekly Planner', '/employee/planner.php',       'planner.php'],
+        ['Schedule',       '/employee/schedule.php',      'schedule.php'],
+        ['My Risk',        '/employee/risk.php',          'risk.php'],
+        ['Submissions',    '/employee/submissions.php',   'submissions.php'],
+        ['Portfolio',      '/employee/portfolio.php',     'portfolio.php'],
+        ['Earnings',       '/employee/earnings.php',      'earnings.php'],
+        ['Profile',        '/employee/profile.php',       'profile.php'],
+        ['Notifications',  '/employee/notifications.php', 'notifications.php', $unread_count],
     ];
 }
 ?>
