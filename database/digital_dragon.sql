@@ -200,5 +200,30 @@ INSERT INTO `settings` (`setting_key`, `setting_value`) VALUES
   ('company_name', 'DIGITAL DRAGON'),
   ('currency_symbol', '₹'),
   ('show_earnings_to_employees', '1');
+CREATE TABLE IF NOT EXISTS `clients` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `name` VARCHAR(150) NOT NULL,
+  `contact_name` VARCHAR(120) DEFAULT NULL,
+  `contact_email` VARCHAR(150) DEFAULT NULL,
+  `notes` TEXT DEFAULT NULL,
+  `status` ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `portfolios` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `employee_id` INT UNSIGNED NOT NULL,
+  `task_id` INT UNSIGNED DEFAULT NULL,
+  `title` VARCHAR(180) NOT NULL,
+  `category` VARCHAR(100) DEFAULT NULL,
+  `description` TEXT DEFAULT NULL,
+  `work_url` VARCHAR(500) NOT NULL,
+  `featured` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_port_emp` (`employee_id`),
+  CONSTRAINT `fk_port_emp` FOREIGN KEY (`employee_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_port_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET FOREIGN_KEY_CHECKS = 1;
