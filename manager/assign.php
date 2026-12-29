@@ -125,8 +125,8 @@ require __DIR__ . '/../includes/header.php';
       "priority" => $t["priority"],
       "risk_level" => $t["risk_level"],
       "status" => $t["status"],
-      "drive_link" => $t["drive_link"] ?? ""
-      "reference_link" => $t["reference_link"] ?? "",
+      "drive_link" => $t["drive_link"] ?? "",
+      "reference_link" => $t["reference_link"] ?? ""
     ], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>Edit</button>
 </td>
 
