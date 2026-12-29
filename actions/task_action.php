@@ -1,0 +1,105 @@
+<?php
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/functions.php';
+
+$user = require_login();
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') redirect_by_role($user['role_slug']);
+verify_csrf();
+
+$pdo = getDB();
+$action = $_POST['action'] ?? '';
+
+if ($action === 'create_task' && $user['role_slug'] === 'admin') {
+    $title      = trim($_POST['title'] ?? '');
+    $client     = trim($_POST['client_name'] ?? '');
+    $category   = trim($_POST['category'] ?? '');
+    $instr      = trim($_POST['instructions'] ?? '');
+    $emp_id     = (int)($_POST['assigned_employee_id'] ?? 0);
+    $mgr_id     = (int)($_POST['assigned_manager_id'] ?? 0);
+    $deliv      = max(1, (int)($_POST['deliverables_count'] ?? 1));
+    $est_hours  = max(0.5, (float)($_POST['estimated_hours'] ?? 2.0));
+    $diff       = min(5, max(1, (int)($_POST['difficulty'] ?? 3)));
+    $alloc_date = $_POST['allocation_date'] ?? date('Y-m-d');
+    $deadline   = $_POST['deadline'] ?? date('Y-m-d');
+    $time_slot  = trim($_POST['time_slot'] ?? '09:00 AM - 06:00 PM');
+    $priority   = in_array($_POST['priority'] ?? '', TASK_PRIORITIES, true) ? $_POST['priority'] : 'Normal';
+    $risk       = in_array($_POST['risk_level'] ?? '', TASK_RISKS, true) ? $_POST['risk_level'] : 'Low';
+    $rate       = max(0, (float)($_POST['rate_per_deliverable'] ?? 0));
+    $support    = trim($_POST['supporting_link'] ?? '');
+    $drive      = trim($_POST['drive_link'] ?? '');
+
+    if ($title === '' || $client === '' || $emp_id <= 0 || $mgr_id <= 0) {
+        set_flash('error', 'Please fill in all required task fields.');
+        header('Location: ' . BASE_URL . '/admin/tasks.php');
+        exit;
+    }
+
+    // Workload Collision Detector
+    $collisions = detect_task_collisions($emp_id, $deadline, $time_slot);
+    if (!empty($collisions)) {
+        $codes = implode(', ', array_column($collisions, 'task_code'));
+        set_flash('error', "Workload Collision Detected! Employee already has [{$codes}] on {$deadline} ({$time_slot}). Change the date or time slot.");
+        header('Location: ' . BASE_URL . '/admin/tasks.php');
+        exit;
+    }
+
+    $code = generate_task_code();
+    $stmt = $pdo->prepare("
+        INSERT INTO tasks (
+            task_code, title, client_name, category, instructions,
+            assigned_employee_id, assigned_manager_id, created_by,
+            deliverables_count, estimated_hours, difficulty, allocation_date, deadline, time_slot,
+            priority, risk_level, rate_per_deliverable, supporting_link, drive_link
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ");
+    $stmt->execute([
+        $code, $title, $client, $category, $instr,
+        $emp_id, $mgr_id, $user['id'],
+        $deliv, $est_hours, $diff, $alloc_date, $deadline, $time_slot,
+        $priority, $risk, $rate, $support ?: null, $drive ?: null
+    ]);
+
+    create_notification($emp_id, 'New Task Assigned', "You have been assigned: {$title} ({$code}). Deadline: {$deadline}.", 'task', '/employee/tasks.php');
+    create_notification($mgr_id, 'New Task to Monitor', "Task {$code} ({$title}) was allocated under your supervision.", 'task', '/manager/tasks.php');
+    log_activity((int)$user['id'], 'Task Created', "Allocated {$code}: {$title}");
+
+    set_flash('success', "Task {$code} allocated successfully.");
+    header('Location: ' . BASE_URL . '/admin/tasks.php');
+    exit;
+}
+
+if ($action === 'update_status' && in_array($user['role_slug'], ['employee', 'admin'], true)) {
+    $task_id = (int)($_POST['task_id'] ?? 0);
+    $new_status = $_POST['status'] ?? '';
+
+    if (!in_array($new_status, TASK_STATUSES, true)) {
+        set_flash('error', 'Invalid task status selected.');
+        header('Location: ' . BASE_URL . '/' . $user['role_slug'] . '/tasks.php');
+        exit;
+    }
+
+    $stmt = $pdo->prepare("SELECT * FROM tasks WHERE id = ? LIMIT 1");
+    $stmt->execute([$task_id]);
+    $task = $stmt->fetch();
+
+    if (!$task || ($user['role_slug'] === 'employee' && (int)$task['assigned_employee_id'] !== (int)$user['id'])) {
+        set_flash('error', 'Unauthorized task update.');
+        header('Location: ' . BASE_URL . '/' . $user['role_slug'] . '/tasks.php');
+        exit;
+    }
+
+    $ack_sql = ($new_status === 'Acknowledged' && empty($task['acknowledged_at'])) ? ', acknowledged_at = NOW()' : '';
+    $comp_sql = ($new_status === 'Completed') ? ', completed_at = NOW()' : '';
+    $pdo->prepare("UPDATE tasks SET status = ? {$ack_sql} {$comp_sql} WHERE id = ?")->execute([$new_status, $task_id]);
+
+    create_notification((int)$task['assigned_manager_id'], 'Task Status Updated', "{$user['full_name']} updated {$task['task_code']} to '{$new_status}'.", 'task', '/manager/tasks.php');
+    create_notification((int)$task['created_by'], 'Task Status Updated', "{$task['task_code']} status changed to '{$new_status}'.", 'task', '/admin/tasks.php');
+    log_activity((int)$user['id'], 'Status Updated', "{$task['task_code']} changed to {$new_status}");
+
+    set_flash('success', "Task status updated to '{$new_status}'.");
+    header('Location: ' . BASE_URL . '/' . $user['role_slug'] . '/tasks.php');
+    exit;
+}
+
+set_flash('error', 'Action not permitted.');
+redirect_by_role($user['role_slug']);
