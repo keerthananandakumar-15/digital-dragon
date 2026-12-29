@@ -41,7 +41,7 @@ if ($role === 'admin') {
 ?>
 <aside class="sidebar" id="sidebar">
   <div class="brand-mark" style="margin-bottom:10px;">
-    <img src="C:\xampp\htdocs\digital-dragon/assets/images/logo.png" alt="Digital Dragon Logo" class="brand-logo-img">
+    <img src="C:/xampp/htdocs/digital-dragon/assets/images/logo.png" alt="Digital Dragon Logo" class="brand-logo-img">
     <div class="brand-text">
       <h1>DIGITAL DRAGON</h1>
       <p>Workforce &amp; Risk Analysis</p>

@@ -2,18 +2,50 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/functions.php';
 $user = require_role('admin');
-$page_title = 'Risk Management';
+$page_title = 'Risk Analysis';
 $pdo = getDB();
+
+$week_input = $_GET['week_date'] ?? date('Y-m-d');
+$wts = strtotime($week_input) ?: time();
+$mon = date('Y-m-d', strtotime('monday this week', $wts));
+$sun = date('Y-m-d', strtotime('sunday this week', $wts));
+
 $risk_filter = $_GET['risk'] ?? '';
 $counts = ['Low' => 0, 'Medium' => 0, 'High' => 0];
-foreach ($pdo->query("SELECT risk_level, COUNT(*) c FROM tasks GROUP BY risk_level")->fetchAll() as $row) $counts[$row['risk_level']] = (int)$row['c'];
+foreach ($pdo->query("SELECT risk_level, COUNT(*) c FROM tasks GROUP BY risk_level")->fetchAll() as $row) {
+    $counts[$row['risk_level']] = (int)$row['c'];
+}
+
 $emp_list = $pdo->query("SELECT id, full_name, designation FROM users WHERE role_id = 3 AND status = 'active' ORDER BY full_name")->fetchAll();
+
+// Weekly Mon-Sun daily breakdown
+$daily = [];
+for ($i = 0; $i < 7; $i++) {
+    $d = date('Y-m-d', strtotime("{$mon} +{$i} days"));
+    $sTarget = $pdo->prepare("SELECT COALESCE(SUM(deliverables_count),0) FROM tasks WHERE COALESCE(postponed_from_date, deadline) = ?");
+    $sTarget->execute([$d]); $target = (int)$sTarget->fetchColumn();
+
+    $sComp = $pdo->prepare("SELECT COALESCE(SUM(delivered_count),0) FROM tasks WHERE deadline = ?");
+    $sComp->execute([$d]); $comp = (int)$sComp->fetchColumn();
+
+    $sPost = $pdo->prepare("SELECT COALESCE(SUM(deliverables_count),0) FROM tasks WHERE postponed_from_date = ?");
+    $sPost->execute([$d]); $post = (int)$sPost->fetchColumn();
+
+    $sRev = $pdo->prepare("SELECT COALESCE(SUM(deliverables_count),0) FROM tasks WHERE deadline = ?");
+    $sRev->execute([$d]); $revised = (int)$sRev->fetchColumn();
+
+    $pending = max(0, $revised - $comp);
+    $rLevel = $pending === 0 ? 'Low' : ($pending <= 2 ? 'Medium' : 'High');
+    $daily[] = ['date' => $d, 'day' => date('D', strtotime($d)), 'target' => $target, 'completed' => $comp, 'postponed' => $post, 'revised' => $revised, 'risk' => $rLevel];
+}
+
 $sql = "SELECT t.*, e.full_name AS employee_name, m.full_name AS manager_name FROM tasks t JOIN users e ON e.id = t.assigned_employee_id JOIN users m ON m.id = t.assigned_manager_id";
 $params = [];
 if (in_array($risk_filter, TASK_RISKS, true)) { $sql .= " WHERE t.risk_level = ?"; $params[] = $risk_filter; }
 $stmt = $pdo->prepare($sql . " ORDER BY FIELD(t.risk_level, 'High', 'Medium', 'Low'), t.deadline ASC");
 $stmt->execute($params);
 $tasks = $stmt->fetchAll();
+
 require __DIR__ . '/../includes/header.php';
 ?>
 <div class="kpi-grid">
@@ -21,6 +53,39 @@ require __DIR__ . '/../includes/header.php';
   <div class="kpi-card"><div class="kpi-label">Medium Risk Tasks</div><div class="kpi-value" style="color:var(--gold);"><?= $counts['Medium'] ?></div></div>
   <div class="kpi-card"><div class="kpi-label">Low Risk Tasks</div><div class="kpi-value" style="color:var(--success);"><?= $counts['Low'] ?></div></div>
 </div>
+
+<!-- Specific Week Daily Breakdown -->
+<div class="card">
+  <div class="card-header" style="flex-wrap:wrap;gap:10px;">
+    <h3 class="card-title">Weekly Risk Breakdown (<?= date('d M', strtotime($mon)) ?> – <?= date('d M Y', strtotime($sun)) ?>)</h3>
+    <form method="GET" style="display:flex;gap:6px;align-items:center;">
+      <input type="date" name="week_date" value="<?= e($week_input) ?>" class="form-control" style="width:auto;">
+      <button class="btn btn-gold btn-sm">View Week</button>
+    </form>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Day / Date</th><th>Target</th><th>Completed</th><th>Postponed</th><th>Revised Workload</th><th>Risk Level</th></tr></thead>
+    <tbody>
+      <?php foreach ($daily as $row): ?>
+        <tr>
+          <td><strong><?= e($row['day']) ?></strong> — <?= e(date('d M Y', strtotime($row['date']))) ?></td>
+          <td><?= $row['target'] ?></td>
+          <td style="color:var(--success);"><?= $row['completed'] ?></td>
+          <td style="color:var(--gold);"><?= $row['postponed'] ?></td>
+          <td><strong><?= $row['revised'] ?></strong></td>
+          <td><?= risk_badge($row['risk']) ?></td>
+        </tr>
+      <?php endforeach; ?>
+    </tbody>
+  </table></div>
+  <div class="risk-legend">
+    <span><strong style="color:var(--success);">Low Risk:</strong> Work is on track for the revised target.</span>
+    <span><strong style="color:var(--gold);">Medium Risk:</strong> Some pending work needs attention this week.</span>
+    <span><strong style="color:var(--danger);">High Risk:</strong> Pending work exceeds the remaining capacity.</span>
+  </div>
+</div>
+
+<!-- Existing Employee Workload Risk Score (0-100) -->
 <div class="card">
   <div class="card-header"><h3 class="card-title">Employee Workload Risk Score (0–100)</h3><a href="<?= BASE_URL ?>/admin/simulator.php" class="btn btn-gold btn-sm">What-If Simulator</a></div>
   <div class="table-wrap"><table>
@@ -31,7 +96,7 @@ require __DIR__ . '/../includes/header.php';
           <td><strong><?= e($el['full_name']) ?></strong><br><small style="color:var(--text-muted);"><?= e($el['designation'] ?: 'Intern') ?></small></td>
           <td><?= $wr['count'] ?></td><td><?= $wr['hours'] ?> hrs</td><td><?= $wr['due_soon'] ?></td>
           <td style="min-width:150px;"><strong style="color:var(--gold-light);"><?= $wr['score'] ?> / 100</strong>
-            <div style="height:6px;background:#262626;border-radius:4px;margin-top:4px;overflow:hidden;"><div style="height:100%;width:<?= $wr['score'] ?>%;background:<?= $wr['level'] === 'High' ? 'var(--danger)' : ($wr['level'] === 'Medium' ? 'var(--gold)' : 'var(--success)') ?>;"></div></div>
+            <div style="height:6px;background:#262626;border-radius:4px;margin-top:4px;overflow:hidden;"><div style="height:100%;width:<?= $wr['score'] ?>%;background:<?= $wr['level']==='High'?'var(--danger)':($wr['level']==='Medium'?'var(--gold)':'var(--success)') ?>;"></div></div>
           </td>
           <td><?= risk_badge($wr['level']) ?></td>
         </tr>
@@ -39,9 +104,11 @@ require __DIR__ . '/../includes/header.php';
     </tbody>
   </table></div>
 </div>
+
+<!-- Existing Tasks by Risk Level -->
 <div class="card">
   <div class="card-header"><h3 class="card-title">Tasks by Risk Level</h3>
-    <form method="GET" class="filter-bar"><select name="risk" class="form-control" onchange="this.form.submit()"><option value="">All Levels</option><?php foreach (TASK_RISKS as $r): ?><option value="<?= e($r) ?>" <?= $risk_filter === $r ? 'selected' : '' ?>><?= e($r) ?> Risk</option><?php endforeach; ?></select></form>
+    <form method="GET" class="filter-bar"><select name="risk" class="form-control" onchange="this.form.submit()"><option value="">All Levels</option><?php foreach (TASK_RISKS as $r): ?><option value="<?= e($r) ?>" <?= $risk_filter===$r?'selected':'' ?>><?= e($r) ?> Risk</option><?php endforeach; ?></select></form>
   </div>
   <div class="table-wrap"><table>
     <thead><tr><th>Risk</th><th>Task</th><th>Employee</th><th>Manager</th><th>Deadline</th><th>Priority</th><th>Status</th></tr></thead>

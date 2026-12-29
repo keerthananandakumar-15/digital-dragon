@@ -36,3 +36,59 @@ th { color: var(--gold); font-weight: 600; font-size: 12px; text-transform: uppe
 .activity-item { padding: 10px 0; border-bottom: 1px solid var(--border-color); font-size: 13px; }
 .activity-item:last-child { border-bottom: none; }
 .activity-time { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+/* ===== PROTOTYPE UI UPGRADE: CARD GRIDS, TABS & SLIDE-OUT DRAWER ===== */
+.card-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+}
+.proto-card {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: border-color .2s;
+}
+.proto-card:hover { border-color: var(--border-gold); }
+.proto-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.proto-drawer-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, .65);
+  z-index: 900;
+}
+.proto-drawer {
+  position: fixed;
+  top: 0;
+  right: -460px;
+  width: 440px;
+  max-width: 96vw;
+  height: 100vh;
+  background: var(--bg-secondary, #171717);
+  border-left: 1px solid var(--border-gold);
+  z-index: 950;
+  padding: 22px;
+  overflow-y: auto;
+  transition: right .25s ease;
+}
+.proto-drawer.open { right: 0; }
+.proto-drawer-backdrop.open { display: block; }
+.risk-legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+  font-size: 12px;
+  color: var(--text-soft);
+}
