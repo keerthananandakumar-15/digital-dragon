@@ -2,16 +2,139 @@
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/functions.php';
 $user = require_role('manager');
-$page_title = 'Team Tasks (Read-Only)';
+$page_title = 'Task Monitoring';
 $pdo = getDB();
-$stmt = $pdo->prepare("SELECT t.*, u.full_name AS employee_name FROM tasks t JOIN users u ON u.id = t.assigned_employee_id WHERE t.assigned_manager_id = ? ORDER BY t.deadline ASC");
-$stmt->execute([$user['id']]);
+
+$mid = (int)$user['id'];
+$tab = $_GET['tab'] ?? 'All';
+
+$sql = "
+    SELECT t.*, e.full_name AS employee_name, e.user_code AS emp_code
+    FROM tasks t
+    JOIN users e ON e.id = t.assigned_employee_id
+    WHERE t.assigned_manager_id = ?
+";
+$params = [$mid];
+
+if ($tab === 'In progress') {
+    $sql .= " AND t.status IN ('Yet to Start','Acknowledged','Going to Start','In Progress')";
+} elseif ($tab === 'Awaiting review') {
+    $sql .= " AND t.status = 'Submitted'";
+} elseif ($tab === 'Postponed') {
+    $sql .= " AND t.status = 'Postponed'";
+} elseif ($tab === 'Approved') {
+    $sql .= " AND t.status IN ('Approved','Completed')";
+} elseif ($tab === 'Overdue') {
+    $sql .= " AND t.deadline < CURDATE() AND t.status NOT IN ('Approved','Completed')";
+}
+
+$stmt = $pdo->prepare($sql . " ORDER BY t.deadline ASC, t.created_at DESC");
+$stmt->execute($params);
 $tasks = $stmt->fetchAll();
+
 require __DIR__ . '/../includes/header.php';
 ?>
-<div class="alert alert-info">Managers monitor progress and verify submissions, but cannot modify original Admin task allocations.</div>
-<div class="card"><div class="card-header"><h3 class="card-title">Supervised Tasks (<?= count($tasks) ?>)</h3></div><div class="table-wrap"><table>
-  <thead><tr><th>Code / Task</th><th>Employee</th><th>Deadline / Slot</th><th>Priority / Risk</th><th>Status</th><th>Drive</th></tr></thead>
-  <tbody><?php foreach ($tasks as $t): ?><tr><td><strong><?= e($t['task_code']) ?></strong><br><?= e($t['title']) ?></td><td><?= e($t['employee_name']) ?></td><td><?= e($t['deadline']) ?><br><small><?= e($t['time_slot']) ?></small></td><td><?= priority_badge($t['priority']) ?><div style="margin-top:4px;"><?= risk_badge($t['risk_level']) ?></div></td><td><?= status_badge($t['status']) ?></td><td><?php if ($t['drive_link']): ?><a href="<?= e($t['drive_link']) ?>" target="_blank" class="btn btn-outline btn-sm">Drive</a><?php endif; ?></td></tr><?php endforeach; ?></tbody>
-</table></div></div>
+<div style="margin-bottom:16px;">
+  <h2 style="margin:0 0 4px 0;font-size:24px;color:var(--text-white,#fff);">Task monitoring</h2>
+  <p style="margin:0;font-size:13px;color:var(--text-muted);">
+    Track status, review submissions, share/verify Drive links and catch overdue work before it slips.
+  </p>
+</div>
+
+<div class="proto-tabs">
+  <?php foreach (['All','In progress','Awaiting review','Postponed','Approved','Overdue'] as $f): ?>
+    <a href="?tab=<?= urlencode($f) ?>" class="btn btn-sm <?= $tab === $f ? 'btn-gold' : 'btn-outline' ?>"><?= e($f) ?></a>
+  <?php endforeach; ?>
+</div>
+
+<div class="card" style="padding:8px 16px;">
+  <?php if (empty($tasks)): ?>
+    <div style="text-align:center;padding:34px 12px;color:var(--text-muted);font-size:13px;">No tasks match this filter.</div>
+  <?php else: foreach ($tasks as $t):
+    $is_overdue = ($t['deadline'] < date('Y-m-d') && !in_array($t['status'], ['Completed','Approved'], true));
+  ?>
+    <div onclick='openMonDrawer(<?= json_encode($t, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'
+         style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 4px;border-bottom:1px solid var(--border-color);">
+      <div style="min-width:220px;flex:1;">
+        <strong style="color:var(--text-white,#fff);font-size:14px;"><?= e($t['title']) ?></strong>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+          <?= e($t['client_name']) ?> &middot; <?= e($t['category']) ?>
+        </div>
+      </div>
+      <div style="min-width:140px;">
+        <div style="font-size:13px;color:var(--text-soft);"><?= e($t['employee_name']) ?></div>
+        <div style="font-size:11px;color:var(--text-muted);"><?= e($t['emp_code'] ?: '—') ?></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
+        <span style="color:var(--text-soft);"><?= e(date('j M Y', strtotime($t['deadline']))) ?></span>
+        <strong style="color:var(--gold-light);"><?= (int)$t['delivered_count'] ?>/<?= (int)$t['deliverables_count'] ?></strong>
+        <?php if ($is_overdue): ?>
+          <span class="badge" style="background:rgba(239,68,68,.2);color:#f87171;">Overdue</span>
+        <?php endif; ?>
+        <?= risk_badge($t['risk_level']) ?>
+        <?= status_badge($t['status']) ?>
+        <?php if (!empty($t['drive_link'])): ?>
+          <span class="badge" style="background:rgba(214,173,84,.16);color:var(--gold-light);">Drive</span>
+        <?php endif; ?>
+      </div>
+    </div>
+  <?php endforeach; endif; ?>
+</div>
+
+<!-- Slide-out Task Details + Drive Share & Verify Drawer -->
+<div class="proto-drawer-backdrop" id="monDrawerBackdrop" onclick="closeMonDrawer()"></div>
+<div class="proto-drawer" id="monDrawer">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+    <h3 style="color:var(--gold-light);margin:0;">Task details</h3>
+    <button type="button" class="btn btn-outline btn-sm" onclick="closeMonDrawer()">Close</button>
+  </div>
+  <div id="monDrawerBody" style="font-size:13px;line-height:1.7;color:var(--text-soft);margin-bottom:16px;"></div>
+
+  <!-- Share, View & Verify Google Drive Link -->
+  <div style="border-top:1px solid var(--border-color);padding-top:14px;">
+    <h4 style="margin:0 0 8px 0;color:var(--gold-light);font-size:14px;">Google Drive Link (Share &amp; Verify)</h4>
+    <div id="monDriveView" style="margin-bottom:10px;font-size:12.5px;"></div>
+    <form action="<?= BASE_URL ?>/actions/task_action.php" method="POST">
+      <?= csrf_field() ?>
+      <input type="hidden" name="action" value="update_drive_verify">
+      <input type="hidden" name="task_id" id="md_task_id">
+      <div class="form-group">
+        <label>Share / Update Drive Link</label>
+        <input type="url" name="drive_link" id="md_drive_link" class="form-control" placeholder="https://drive.google.com/...">
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="submit" class="btn btn-outline btn-sm" style="flex:1;">Share / Save Link</button>
+        <button type="submit" name="verify_drive" value="1" class="btn btn-gold btn-sm" style="flex:1;">Verify Drive Link</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function openMonDrawer(t) {
+  document.getElementById('md_task_id').value = t.id;
+  document.getElementById('md_drive_link').value = t.drive_link || '';
+  document.getElementById('monDriveView').innerHTML = t.drive_link
+    ? 'Current Link: <a href="' + t.drive_link + '" target="_blank" style="color:var(--gold-light);text-decoration:underline;">Open Google Drive &#8599;</a>'
+    : '<span style="color:var(--text-muted);">No Drive link attached yet.</span>';
+
+  document.getElementById('monDrawerBody').innerHTML =
+    '<p><strong style="color:var(--gold-light);font-size:16px;">' + t.title + '</strong><br><small>' + (t.task_code || '') + ' • ' + (t.category || '') + '</small></p>' +
+    '<p><strong>Client:</strong> ' + (t.client_name || '—') + '<br>' +
+    '<strong>Employee / Intern:</strong> ' + (t.employee_name || '—') + ' (' + (t.emp_code || '') + ')<br>' +
+    '<strong>Deadline:</strong> ' + (t.deadline || '—') + '<br>' +
+    '<strong>Time Slot:</strong> ' + (t.time_slot || '—') + '<br>' +
+    '<strong>Deliverables:</strong> ' + (t.delivered_count || 0) + ' / ' + (t.deliverables_count || 0) + '<br>' +
+    '<strong>Priority:</strong> ' + (t.priority || '—') + ' • <strong>Risk:</strong> ' + (t.risk_level || '—') + '<br>' +
+    '<strong>Status:</strong> ' + (t.status || '—') + '</p>' +
+    '<p><strong>Instructions:</strong><br>' + (t.instructions || '—') + '</p>';
+
+  document.getElementById('monDrawer').classList.add('open');
+  document.getElementById('monDrawerBackdrop').classList.add('open');
+}
+function closeMonDrawer() {
+  document.getElementById('monDrawer').classList.remove('open');
+  document.getElementById('monDrawerBackdrop').classList.remove('open');
+}
+</script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
