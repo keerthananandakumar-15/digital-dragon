@@ -75,6 +75,10 @@ require __DIR__ . '/../includes/header.php';
       <div class="form-group"><label>Time Slot</label><select name="time_slot" class="form-control"><option>Morning</option><option>Afternoon</option><option>Evening</option></select></div>
       <div class="form-group"><label>Priority</label><select name="priority" class="form-control"><option>Low</option><option selected>Medium</option><option>High</option></select></div>
       <div class="form-group"><label>Google Drive Link</label><input type="url" name="drive_link" class="form-control"></div>
+    <div class="form-group">
+  <label>Reference Link</label>
+  <input type="url" name="reference_link" class="form-control" placeholder="https://...">
+</div>
     </div>
     <div class="form-group"><label>Instructions *</label><textarea name="instructions" class="form-control" required></textarea></div>
     <div class="form-group"><label>Additional Notes</label><textarea name="notes" class="form-control"></textarea></div>
@@ -85,7 +89,7 @@ require __DIR__ . '/../includes/header.php';
 <div class="card">
   <div class="card-header"><h3 class="card-title">Recent Assignments (<?= count($recent) ?>)</h3></div>
   <div class="table-wrap"><table>
-    <thead><tr><th>Task / Client</th><th>Category</th><th>Assignee</th><th>Deadline</th><th>Progress</th><th>Priority</th><th>Status</th><th>Action</th></tr></thead>
+    <thead><tr><th>Task / Client</th><th>Category</th><th>Assignee</th><th>Deadline</th><th>Progress</th><th>Priority</th><th>Status</th><th>Action</th><th>Reference Link</th></tr></thead>
     <tbody>
       <?php foreach ($recent as $t): ?>
         <tr>
@@ -96,6 +100,13 @@ require __DIR__ . '/../includes/header.php';
           <td><?= (int)$t['delivered_count'] ?>/<?= (int)$t['deliverables_count'] ?></td>
           <td><?= priority_badge($t['priority']) ?></td>
           <td><?= status_badge($t['status']) ?></td>
+          <td>
+  <?php if (!empty($t['reference_link'])): ?>
+    <a href="<?= e($t['reference_link']) ?>" target="_blank" style="color:var(--gold-light);font-size:12px;">Open &#8599;</a>
+  <?php else: ?>
+    <span style="color:var(--text-muted);font-size:12px;">—</span>
+  <?php endif; ?>
+</td>
           <td>
   <button type="button" class="btn btn-outline btn-sm"
     onclick='openMgrEditTask(<?= json_encode([
@@ -115,6 +126,7 @@ require __DIR__ . '/../includes/header.php';
       "risk_level" => $t["risk_level"],
       "status" => $t["status"],
       "drive_link" => $t["drive_link"] ?? ""
+      "reference_link" => $t["reference_link"] ?? "",
     ], JSON_HEX_APOS | JSON_HEX_QUOT) ?>)'>Edit</button>
 </td>
 
@@ -175,6 +187,11 @@ function openMgrEditTask(t) {
   document.getElementById('met_risk').value = t.risk_level;
   document.getElementById('met_status').value = t.status;
   document.getElementById('met_drive').value = t.drive_link;
+  document.getElementById('met_ref').value = t.reference_link || '';
+  <div class="form-group">
+  <label>Reference Link</label>
+  <input type="url" name="reference_link" id="met_ref" class="form-control" placeholder="https://...">
+</div>
   document.getElementById('met_instr').value = t.instructions;
   document.getElementById('mgrEditTaskDrawer').classList.add('open');
   document.getElementById('mgrEditTaskBackdrop').classList.add('open');

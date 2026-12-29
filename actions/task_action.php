@@ -27,6 +27,7 @@ if ($action === 'create_task' && $user['role_slug'] === 'admin') {
     $rate       = max(0, (float)($_POST['rate_per_deliverable'] ?? 0));
     $support    = trim($_POST['supporting_link'] ?? '');
     $drive      = trim($_POST['drive_link'] ?? '');
+    $ref_link = trim($_POST['reference_link'] ?? '');
 
     if ($title === '' || $client === '' || $emp_id <= 0 || $mgr_id <= 0) {
         set_flash('error', 'Please fill in all required task fields.');
@@ -49,14 +50,14 @@ if ($action === 'create_task' && $user['role_slug'] === 'admin') {
             task_code, title, client_name, category, instructions,
             assigned_employee_id, assigned_manager_id, created_by,
             deliverables_count, estimated_hours, difficulty, allocation_date, deadline, time_slot,
-            priority, risk_level, rate_per_deliverable, supporting_link, drive_link
+            priority, risk_level, rate_per_deliverable, supporting_link, drive_link, reference_link
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
     $stmt->execute([
         $code, $title, $client, $category, $instr,
         $emp_id, $mgr_id, $user['id'],
         $deliv, $est_hours, $diff, $alloc_date, $deadline, $time_slot,
-        $priority, $risk, $rate, $support ?: null, $drive ?: null
+        $priority, $risk, $rate, $support ?: null, $drive ?: null, $ref_link ?: null
     ]);
 
     create_notification($emp_id, 'New Task Assigned', "You have been assigned: {$title} ({$code}). Deadline: {$deadline}.", 'task', '/employee/tasks.php');
@@ -182,6 +183,7 @@ if ($action === 'edit_task' && $user['role_slug'] === 'manager') {
     $risk       = in_array($_POST['risk_level'] ?? '', TASK_RISKS, true) ? $_POST['risk_level'] : 'Low';
     $status     = in_array($_POST['status'] ?? '', TASK_STATUSES, true) ? $_POST['status'] : 'Yet to Start';
     $drive      = trim($_POST['drive_link'] ?? '');
+    $ref_link = trim($_POST['reference_link'] ?? '');
 
     if ($task_id <= 0 || $title === '' || $emp_id <= 0) {
         set_flash('error', 'Please fill in all required task fields.');
@@ -203,14 +205,14 @@ if ($action === 'edit_task' && $user['role_slug'] === 'manager') {
             title = ?, client_name = ?, category = ?, instructions = ?,
             assigned_employee_id = ?, deliverables_count = ?, estimated_hours = ?,
             difficulty = ?, allocation_date = ?, deadline = ?, time_slot = ?,
-            priority = ?, risk_level = ?, status = ?, drive_link = ?
+            priority = ?, risk_level = ?, status = ?, drive_link = ?, reference_link = ?
         WHERE id = ? AND assigned_manager_id = ?
     ")->execute([
         $title, $client, $category, $instr,
         $emp_id, $deliv, $est_hours,
         $diff, $alloc_date, $deadline, $time_slot,
         $priority, $risk, $status, $drive ?: null,
-        $task_id, $user['id']
+        $task_id,$ref_link ?: null, $user['id']
     ]);
 
     create_notification($emp_id, 'Task Updated', "Your manager updated task '{$title}'. Deadline: {$deadline}.", 'task', '/employee/tasks.php');
@@ -251,6 +253,35 @@ if ($action === 'update_drive_verify' && $user['role_slug'] === 'manager') {
     header('Location: ' . BASE_URL . '/manager/tasks.php');
     exit;
 }
+// Manager: Verify Employee's Submitted Drive Link
+if ($action === 'verify_employee_drive' && $user['role_slug'] === 'manager') {
+    $task_id       = (int)($_POST['task_id'] ?? 0);
+    $submission_id = (int)($_POST['submission_id'] ?? 0);
 
+    $chk = $pdo->prepare("SELECT assigned_employee_id, title FROM tasks WHERE id = ? AND assigned_manager_id = ?");
+    $chk->execute([$task_id, $user['id']]);
+    $row = $chk->fetch();
+
+    if (!$row || $submission_id <= 0) {
+        set_flash('error', 'Submission not found or access denied.');
+        header('Location: ' . BASE_URL . '/manager/tasks.php');
+        exit;
+    }
+
+    $pdo->prepare("UPDATE submissions SET review_status = 'Verified', reviewed_by = ? WHERE id = ? AND task_id = ?")
+        ->execute([$user['id'], $submission_id, $task_id]);
+
+    create_notification(
+        (int)$row['assigned_employee_id'],
+        'Submission Link Verified',
+        "Your manager verified the submitted Drive link for '{$row['title']}'.",
+        'task',
+        '/employee/tasks.php'
+    );
+    log_activity((int)$user['id'], 'Employee Drive Link Verified', "Verified submission #{$submission_id} link for task #{$task_id}: {$row['title']}");
+    set_flash('success', "Employee's submitted Drive link has been verified.");
+    header('Location: ' . BASE_URL . '/manager/tasks.php');
+    exit;
+}
 set_flash('error', 'Action not permitted.');
 redirect_by_role($user['role_slug']);

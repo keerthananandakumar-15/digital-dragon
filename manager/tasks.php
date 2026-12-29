@@ -9,9 +9,22 @@ $mid = (int)$user['id'];
 $tab = $_GET['tab'] ?? 'All';
 
 $sql = "
-    SELECT t.*, e.full_name AS employee_name, e.user_code AS emp_code
+    SELECT t.*,
+           e.full_name AS employee_name,
+           e.user_code AS emp_code,
+           s.id AS latest_submission_id,
+           s.drive_link AS emp_drive_link,
+           s.review_status AS emp_review_status,
+           s.submitted_at AS emp_submitted_at
     FROM tasks t
     JOIN users e ON e.id = t.assigned_employee_id
+    LEFT JOIN submissions s ON s.id = (
+        SELECT s2.id
+        FROM submissions s2
+        WHERE s2.task_id = t.id
+        ORDER BY s2.submitted_at DESC, s2.id DESC
+        LIMIT 1
+    )
     WHERE t.assigned_manager_id = ?
 ";
 $params = [$mid];
@@ -109,6 +122,18 @@ require __DIR__ . '/../includes/header.php';
     </form>
   </div>
 </div>
+<!-- Employee's Submitted Drive Link (View & Verify) -->
+  <div style="border-top:1px solid var(--border-color);padding-top:14px;margin-top:14px;">
+    <h4 style="margin:0 0 8px 0;color:var(--gold-light);font-size:14px;">Employee's Submitted Drive Link</h4>
+    <div id="monEmpDriveView" style="margin-bottom:10px;font-size:12.5px;"></div>
+    <form action="<?= BASE_URL ?>/actions/task_action.php" method="POST" id="monEmpVerifyForm" style="display:none;">
+      <?= csrf_field() ?>
+      <input type="hidden" name="action" value="verify_employee_drive">
+      <input type="hidden" name="task_id" id="mev_task_id">
+      <input type="hidden" name="submission_id" id="mev_submission_id">
+      <button type="submit" class="btn btn-gold btn-sm" style="width:100%;">Verify Employee's Link</button>
+    </form>
+  </div>
 
 <script>
 function openMonDrawer(t) {
@@ -128,7 +153,21 @@ function openMonDrawer(t) {
     '<strong>Priority:</strong> ' + (t.priority || '—') + ' • <strong>Risk:</strong> ' + (t.risk_level || '—') + '<br>' +
     '<strong>Status:</strong> ' + (t.status || '—') + '</p>' +
     '<p><strong>Instructions:</strong><br>' + (t.instructions || '—') + '</p>';
-
+const empDriveView = document.getElementById('monEmpDriveView');
+  const empVerifyForm = document.getElementById('monEmpVerifyForm');
+  if (t.emp_drive_link) {
+    const statusLabel = t.emp_review_status ? ' &middot; <strong>Status:</strong> ' + t.emp_review_status : '';
+    const dateLabel = t.emp_submitted_at ? '<br><small style="color:var(--text-muted);">Submitted: ' + t.emp_submitted_at + '</small>' : '';
+    empDriveView.innerHTML =
+      '<a href="' + t.emp_drive_link + '" target="_blank" style="color:var(--gold-light);text-decoration:underline;">Open Submitted Work &#8599;</a>' +
+      statusLabel + dateLabel;
+    document.getElementById('mev_task_id').value = t.id;
+    document.getElementById('mev_submission_id').value = t.latest_submission_id || '';
+    empVerifyForm.style.display = 'block';
+  } else {
+    empDriveView.innerHTML = '<span style="color:var(--text-muted);">No submission link uploaded by the employee yet.</span>';
+    empVerifyForm.style.display = 'none';
+  }
   document.getElementById('monDrawer').classList.add('open');
   document.getElementById('monDrawerBackdrop').classList.add('open');
 }
