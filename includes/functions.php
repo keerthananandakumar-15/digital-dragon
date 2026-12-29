@@ -87,21 +87,39 @@ function calculate_workload_risk(int $employee_id): array {
         SELECT COUNT(*) AS task_count,
                COALESCE(SUM(estimated_hours), 0) AS total_hours,
                COALESCE(AVG(difficulty), 0) AS avg_difficulty,
-               SUM(CASE WHEN deadline <= DATE_ADD(CURDATE(), INTERVAL 2 DAY) THEN 1 ELSE 0 END) AS due_soon
+               SUM(CASE WHEN deadline <= DATE_ADD(CURDATE(), INTERVAL 2 DAY) THEN 1 ELSE 0 END) AS due_soon,
+               SUM(CASE WHEN deadline <= CURDATE() THEN 1 ELSE 0 END) AS due_today,
+               SUM(CASE WHEN priority = 'Urgent' THEN 1 ELSE 0 END) AS urgent_count
         FROM tasks
-        WHERE assigned_employee_id = ? AND status NOT IN ('Completed', 'Postponed')
+        WHERE assigned_employee_id = ? AND status NOT IN ('Completed', 'Approved', 'Postponed')
     ");
     $stmt->execute([$employee_id]);
     $row = $stmt->fetch();
 
-    $count = (int)$row['task_count'];
-    $hours = (float)$row['total_hours'];
-    $diff  = (float)$row['avg_difficulty'];
-    $soon  = (int)$row['due_soon'];
+    $count     = (int)$row['task_count'];
+    $hours     = (float)$row['total_hours'];
+    $diff      = (float)$row['avg_difficulty'];
+    $soon      = (int)$row['due_soon'];
+    $due_today = (int)$row['due_today'];
+    $urgent    = (int)$row['urgent_count'];
 
-    if ($count === 0) return ['score' => 0, 'level' => 'Low', 'count' => 0, 'hours' => 0, 'due_soon' => 0];
+    if ($count === 0) {
+        return ['score' => 0, 'level' => 'Low', 'count' => 0, 'hours' => 0, 'due_soon' => 0];
+    }
 
-    $total = (int)round(min(100, min(25, $count * 5) + min(30, ($hours / 24) * 30) + min(20, ($diff / 5) * 20) + min(25, $soon * 12.5)));
+    // Base score (0-100)
+    $base = min(25, $count * 5)
+          + min(30, ($hours / 24) * 30)
+          + min(20, ($diff / 5) * 20)
+          + min(25, $soon * 12.5);
+
+    // Immediate High Risk boost for Urgent tasks or tasks due today/overdue
+    if ($urgent > 0 || $due_today > 0) {
+        $total = (int)round(min(100, max(75, $base + ($urgent * 10) + ($due_today * 10))));
+    } else {
+        $total = (int)round(min(100, $base));
+    }
+
     $level = $total >= 70 ? 'High' : ($total >= 40 ? 'Medium' : 'Low');
     return ['score' => $total, 'level' => $level, 'count' => $count, 'hours' => round($hours, 1), 'due_soon' => $soon];
 }
