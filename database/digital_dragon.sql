@@ -226,4 +226,35 @@ CREATE TABLE IF NOT EXISTS `portfolios` (
   CONSTRAINT `fk_port_emp` FOREIGN KEY (`employee_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_port_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ALTER TABLE `users`
+  ADD COLUMN IF NOT EXISTS `user_code` VARCHAR(30) DEFAULT NULL AFTER `id`,
+  ADD COLUMN IF NOT EXISTS `joining_date` DATE DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `daily_target` INT NOT NULL DEFAULT 2,
+  ADD COLUMN IF NOT EXISTS `default_rate` DECIMAL(10,2) NOT NULL DEFAULT 500.00;
+
+ALTER TABLE `tasks`
+  ADD COLUMN IF NOT EXISTS `postponed_from_date` DATE DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `postponed_to_date` DATE DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `postponed_reason` TEXT DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `delivered_count` INT NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS `notes` TEXT DEFAULT NULL;
+
+ALTER TABLE `earnings`
+  ADD COLUMN IF NOT EXISTS `payment_status` ENUM('Pending','Paid') NOT NULL DEFAULT 'Pending',
+  ADD COLUMN IF NOT EXISTS `paid_at` DATETIME DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `billing_month` VARCHAR(7) DEFAULT NULL;
+
+ALTER TABLE `portfolios`
+  ADD COLUMN IF NOT EXISTS `client_name` VARCHAR(150) DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `completion_date` DATE DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `preview_image_url` VARCHAR(500) DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `review_status` ENUM('Pending','Approved','Rejected') NOT NULL DEFAULT 'Pending',
+  ADD COLUMN IF NOT EXISTS `review_feedback` TEXT DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS `reviewed_by` INT UNSIGNED DEFAULT NULL;
+
+-- Backfill user_code for existing users so EMP001 / INT001 / MAN001 / ADM001 appear
+UPDATE `users` SET `user_code` = CONCAT('ADM', LPAD(id, 3, '0')) WHERE role_id = 1 AND (`user_code` IS NULL OR `user_code` = '');
+UPDATE `users` SET `user_code` = CONCAT('MAN', LPAD(id, 3, '0')) WHERE role_id = 2 AND (`user_code` IS NULL OR `user_code` = '');
+UPDATE `users` SET `user_code` = CONCAT(IF(employment_type = 'Intern', 'INT', 'EMP'), LPAD(id, 3, '0')) WHERE role_id = 3 AND (`user_code` IS NULL OR `user_code` = '');
+UPDATE `earnings` SET `billing_month` = DATE_FORMAT(recorded_at, '%Y-%m') WHERE `billing_month` IS NULL;
 SET FOREIGN_KEY_CHECKS = 1;
