@@ -12,6 +12,7 @@ $flash = get_flash();
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=2">
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/dashboard.css?v=2">
   <link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/responsive.css?v=2">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
 <div class="app-layout">
