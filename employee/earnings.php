@@ -16,7 +16,7 @@ $stmt = $pdo->prepare("
     FROM earnings er
     LEFT JOIN tasks t ON t.id = er.task_id
     WHERE er.employee_id = ?
-    ORDER BY er.created_at DESC
+    ORDER BY er.id DESC
 ");
 $stmt->execute([$eid]);
 $rows = $stmt->fetchAll();
