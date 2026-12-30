@@ -1,6 +1,32 @@
 <?php
 $current_file = basename($_SERVER['PHP_SELF']);
 $role = $user['role_slug'];
+
+// Font Awesome icon mapping for every menu item across all 3 roles
+$icons = [
+    'Dashboard'           => 'fa-house',
+    'My Dashboard'        => 'fa-house',
+    'Employee Management' => 'fa-users',
+    'Manager Management'  => 'fa-user-tie',
+    'My Team'             => 'fa-users',
+    'Task Allocation'     => 'fa-list-check',
+    'Assign Work'         => 'fa-list-check',
+    'Task Monitoring'     => 'fa-clipboard-check',
+    'My Task'             => 'fa-list-check',
+    'Work Schedule'       => 'fa-calendar-days',
+    'My Schedule'         => 'fa-calendar-days',
+    'Weekly Planner'      => 'fa-calendar-week',
+    'Risk Analysis'       => 'fa-triangle-exclamation',
+    'Earnings & Payroll'  => 'fa-wallet',
+    'My Earnings'         => 'fa-wallet',
+    'My Portfolio'        => 'fa-briefcase',
+    'Notifications'       => 'fa-bell',
+    'Reports & Analytics' => 'fa-chart-line',
+    'Team Reports'        => 'fa-chart-line',
+    'Settings'            => 'fa-gear',
+    'My Profile'          => 'fa-user',
+];
+
 if ($role === 'admin') {
     $nav_items = [
         ['Dashboard',           '/admin/dashboard.php',     'dashboard.php'],
@@ -47,14 +73,18 @@ if ($role === 'admin') {
       <p>Workforce &amp; Risk Analysis</p>
     </div>
   </div>
+
   <nav class="sidebar-nav">
-    <?php foreach ($nav_items as $item): ?>
-      <a href="<?= e(BASE_URL . $item[1]) ?>" class="nav-link <?= ($current_file === $item[2]) ? 'active' : '' ?>">
-        <span><?= e($item[0]) ?></span>
+    <?php foreach ($nav_items as $item):
+      $icon_class = $icons[$item[0]] ?? 'fa-circle-dot';
+    ?>
+      <a href="<?= BASE_URL . $item[1] ?>" class="nav-link <?= ($current_file === $item[2]) ? 'active' : '' ?>">
+        <span><i class="fa-solid <?= $icon_class ?>" style="width:18px;text-align:center;margin-right:8px;"></i><?= e($item[0]) ?></span>
         <?php if (($item[3] ?? 0) > 0): ?><span class="nav-pill"><?= (int)$item[3] ?></span><?php endif; ?>
       </a>
     <?php endforeach; ?>
   </nav>
+
   <div class="sidebar-footer">
     <div class="user-mini">
       <div class="avatar"><?= e($user['avatar_initials'] ?: make_initials($user['full_name'])) ?></div>
