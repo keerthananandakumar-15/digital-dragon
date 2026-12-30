@@ -16,7 +16,7 @@ $stmt = $pdo->prepare("
     FROM earnings er
     LEFT JOIN tasks t ON t.id = er.task_id
     WHERE er.employee_id = ?
-    ORDER BY er.month_label DESC, er.created_at DESC
+    ORDER BY er.created_at DESC
 ");
 $stmt->execute([$eid]);
 $rows = $stmt->fetchAll();
@@ -114,7 +114,7 @@ require __DIR__ . '/../includes/header.php';
             $deliv    = (int)($r['deliverables_count'] ?? 0);
             $rate     = (float)($r['rate_per_deliverable'] ?? 0);
             $total    = (float)($r['total_amount'] ?? ($deliv * $rate));
-            $month    = $r['month_label'] ?? '—';
+            $month = $r['month_label'] ?? (!empty($r['created_at']) ? date('M Y', strtotime($r['created_at'])) : '—');
             $approval = $r['approval_status'] ?? 'Approved';
             $payment  = $r['payment_status'] ?? 'Pending';
             $is_app   = (strcasecmp($approval, 'Approved') === 0);
